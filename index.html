@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Peta Stunting Sumatera Barat 2022–2024</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--bg:#f4f5f2;--ink:#17222b;--mute:#5d6b76;--line:#d9ddd8;--card:#fff;--acc:#a50f15}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+h1,h2,.big{font-family:"Source Serif 4",Georgia,serif}
+header{padding:22px 28px 14px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:end;justify-content:space-between}
+h1{margin:0;font-size:clamp(24px,3.2vw,36px);line-height:1.1}
+header p{margin:6px 0 0;color:var(--mute);max-width:56ch}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 16px;border-radius:6px;font:inherit;font-weight:500;cursor:pointer}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tabs .chg{border-style:dashed}
+button:focus-visible,select:focus-visible{outline:3px solid #2b7fff;outline-offset:2px}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding:0 28px 16px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.st span{color:var(--mute);font-size:13px}
+.st .big{display:block;font-size:30px;line-height:1.15;font-weight:700}
+.st small{color:var(--mute)}
+main{display:grid;grid-template-columns:300px minmax(0,1fr) 290px;gap:12px;padding:0 28px 28px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+h2{margin:0 0 8px;font-size:18px}
+#mapwrap{position:relative;min-height:560px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#map{position:absolute;inset:0;background:#e8ecee}
+#msg{position:absolute;inset:0;z-index:1000;background:rgba(244,245,242,.96);display:none;align-items:center;justify-content:center;text-align:center;padding:24px}
+#msg div{max-width:380px}
+.legend{background:#fff;padding:10px 12px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.25);font-size:13px;line-height:1.7}
+.legend b{display:block;margin-bottom:2px}
+.legend i{display:inline-block;width:16px;height:12px;margin-right:8px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2)}
+#chartbox{position:relative;height:560px}
+select{width:100%;padding:8px;border:1px solid var(--line);border-radius:6px;font:inherit;margin-bottom:10px;background:#fff}
+.yr{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.yr div{border:1px solid var(--line);border-radius:6px;padding:6px 8px;text-align:center}
+.yr b{display:block;font-size:20px}
+.yr span{font-size:12px;color:var(--mute)}
+#note{font-size:13px;color:var(--mute);margin-top:10px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;font-weight:600}
+footer{padding:0 28px 26px;color:var(--mute);font-size:13px}
+@media(max-width:1100px){main{grid-template-columns:1fr}#stats{grid-template-columns:repeat(2,1fr)}#mapwrap{min-height:440px}#chartbox{height:520px}}
+@media(max-width:560px){header,#stats,main,footer{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Stunting di Sumatera Barat</h1>
+    <p>Prevalensi stunting (%) per kabupaten/kota, 2022–2024. Pilih tahun, lalu klik wilayah di peta atau di grafik.</p>
+  </div>
+  <div class="tabs" id="tabs" role="group" aria-label="Pilih tahun">
+    <button data-m="0" aria-pressed="false">2022</button>
+    <button data-m="1" aria-pressed="false">2023</button>
+    <button data-m="2" aria-pressed="true">2024</button>
+    <button data-m="c" class="chg" aria-pressed="false">Perubahan 2022→2024</button>
+  </div>
+</header>
+
+<section id="stats" aria-live="polite"></section>
+
+<main>
+  <section class="panel">
+    <h2 id="ctitle">Perbandingan wilayah</h2>
+    <div id="chartbox"><canvas id="bar" aria-label="Grafik batang perbandingan wilayah" role="img"></canvas></div>
+  </section>
+
+  <section id="mapwrap">
+    <div id="map"></div>
+    <div id="msg"><div>
+      <h2>File peta belum ditemukan</h2>
+      <p>Taruh <b>sumbar.geojson</b> (hasil ekspor layer yang sudah di-join) di folder yang sama dengan halaman ini, atau pilih file-nya di sini.</p>
+      <input type="file" id="file" accept=".geojson,.json">
+    </div></div>
+  </section>
+
+  <section class="panel" id="detail">
+    <h2>Detail wilayah</h2>
+    <label for="sel" class="sr" style="display:none">Pilih wilayah</label>
+    <select id="sel"><option value="">Pilih kabupaten/kota…</option></select>
+    <div id="dbody"><p style="color:var(--mute)">Klik wilayah di peta atau grafik untuk melihat angkanya.</p></div>
+  </section>
+</main>
+
+<footer>Sumber batas wilayah: GADM 4.1. Data prevalensi dibaca dari atribut file GeoJSON hasil join di QGIS; Solok Selatan belum punya data 2024. "Rata-rata" dihitung sederhana dari angka kabupaten/kota, tanpa pembobotan jumlah balita.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+let D={},NAMES=[];
+const KOTA=new Set();
+const BR=[16,20,24,28],PC=["#fee5d9","#fcae91","#fb6a4a","#de2d26","#a50f15"];
+const PL=["< 16","16–20","20–24","24–28","≥ 28"];
+const CC=["#d73027","#fee08b","#a6d96a","#1a9850"],CL=["Naik","Turun 0–5 poin","Turun 5–10 poin","Turun > 10 poin"];
+const fmt=v=>v==null?"–":v.toFixed(1).replace(".",",");
+const val=(n,m)=>{const d=D[n];if(!d)return null;if(m==="c")return d[0]==null||d[2]==null?null:+(d[0]-d[2]).toFixed(1);return d[m]};
+const col=(v,m)=>{if(v==null)return"#cfcfcf";if(m==="c")return v<0?CC[0]:v<5?CC[1]:v<10?CC[2]:CC[3];let i=0;while(i<4&&v>=BR[i])i++;return PC[i]};
+const unit=m=>m==="c"?" poin":"%";
+let mode=2,sel=null,gl=null,map,bar,line,legend;
+
+/* ---------- ringkasan ---------- */
+function stats(){
+  const a=NAMES.map(n=>[n,val(n,mode)]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1]);
+  const avg=a.reduce((s,x)=>s+x[1],0)/a.length,hi=a[0],lo=a[a.length-1];
+  let c;
+  if(mode==="c"){
+    const up=a.filter(x=>x[1]<0);
+    c=[["Rata-rata penurunan",fmt(avg),"poin, "+a.length+" wilayah berdata"],
+       ["Penurunan terbesar",fmt(hi[1]),hi[0]],
+       ["Wilayah yang naik",String(up.length),up.map(x=>x[0]).join(", ")||"tidak ada"],
+       ["Wilayah yang turun",String(a.length-up.length),"dari "+a.length+" wilayah berdata"]];
+  }else{
+    const over=a.filter(x=>x[1]>=20);
+    c=[["Rata-rata",fmt(avg)+"%",a.length+" wilayah berdata"],
+       ["Tertinggi",fmt(hi[1])+"%",hi[0]],
+       ["Terendah",fmt(lo[1])+"%",lo[0]],
+       ["Wilayah ≥ 20%",String(over.length),"dari "+a.length+" wilayah berdata"]];
+  }
+  document.getElementById("stats").innerHTML=c.map(x=>`<div class="st"><span>${x[0]}</span><span class="big">${x[1]}</span><small>${x[2]}</small></div>`).join("");
+}
+
+/* ---------- grafik batang ---------- */
+function drawBar(){
+  const a=NAMES.map(n=>[n,val(n,mode)]).filter(x=>x[1]!=null).sort((x,y)=>y[1]-x[1]);
+  document.getElementById("ctitle").textContent=mode==="c"?"Penurunan per wilayah (poin)":"Prevalensi per wilayah (%)";
+  if(bar)bar.destroy();
+  bar=new Chart(document.getElementById("bar"),{type:"bar",
+    data:{labels:a.map(x=>x[0]),datasets:[{data:a.map(x=>x[1]),
+      backgroundColor:a.map(x=>col(x[1],mode)),borderColor:a.map(x=>x[0]===sel?"#17222b":"rgba(0,0,0,.15)"),
+      borderWidth:a.map(x=>x[0]===sel?3:1)}]},
+    options:{indexAxis:"y",maintainAspectRatio:false,animation:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.parsed.x)+unit(mode)}}},
+      scales:{x:{grid:{color:"#e6e9e5"}},y:{ticks:{font:{size:11},autoSkip:false},grid:{display:false}}},
+      onClick:(e,els)=>{if(els.length)pick(a[els[0].index][0])}}});
+}
+
+/* ---------- peta ---------- */
+function style(f){
+  const n=f.properties.NAME_2,s=n===sel;
+  return{fillColor:col(val(n,mode),mode),fillOpacity:.92,color:s?"#17222b":"#fff",weight:s?3:1}
+}
+function legendHTML(){
+  const rows=mode==="c"?CC.map((c,i)=>[c,CL[i]]):PC.map((c,i)=>[c,PL[i]+"%"]);
+  rows.push(["#cfcfcf","Tidak ada data"]);
+  return `<b>${mode==="c"?"Perubahan 2022→2024":"Prevalensi "+(2022+mode)}</b>`+rows.map(r=>`<i style="background:${r[0]}"></i>${r[1]}<br>`).join("");
+}
+function initMap(gj){
+  document.getElementById("msg").style.display="none";
+  gj.features=gj.features.filter(f=>f.properties.NAME_2!=="Danau");
+  const num=v=>{if(v==null||v==="")return null;const x=parseFloat(String(v).replace(",","."));return isNaN(x)?null:x};
+  const key=(p,y)=>Object.keys(p).find(k=>k.endsWith("stunting_"+y+"_pct"));
+  D={};KOTA.clear();
+  gj.features.forEach(f=>{const p=f.properties,n=p.NAME_2;
+    D[n]=[2022,2023,2024].map(y=>num(p[key(p,y)]));
+    if(p.TYPE_2==="Kota")KOTA.add(n)});
+  NAMES=Object.keys(D);
+  if(NAMES.every(n=>D[n].every(v=>v==null))){
+    const m=document.getElementById("msg");m.style.display="flex";
+    m.innerHTML="<div><h2>Kolom stunting tidak ditemukan</h2><p>File GeoJSON harus memuat kolom <b>NAME_2</b>, <b>stunting_2022_pct</b>, <b>stunting_2023_pct</b>, dan <b>stunting_2024_pct</b>. Ekspor ulang dari layer yang sudah di-join.</p></div>";return}
+  if(gl)gl.remove();if(legend)legend.remove();
+  S.length=1;NAMES.slice().sort().forEach(n=>S.add(new Option(n,n)));
+  gl=L.geoJSON(gj,{style,onEachFeature:(f,l)=>{
+    const n=f.properties.NAME_2;
+    l.bindTooltip(()=>`<b>${n}</b><br>${fmt(val(n,mode))}${val(n,mode)==null?"":unit(mode)}`,{sticky:true});
+    l.on({click:()=>pick(n),mouseover:()=>{l.setStyle({weight:3});l.bringToFront()},mouseout:()=>gl.resetStyle(l)});
+  }}).addTo(map);
+  map.fitBounds(gl.getBounds(),{padding:[10,10]});
+  legend=L.control({position:"bottomright"});
+  legend.onAdd=()=>{const d=L.DomUtil.create("div","legend");d.innerHTML=legendHTML();return d};
+  legend.addTo(map);
+  refresh();
+}
+
+/* ---------- panel detail ---------- */
+function detail(){
+  const b=document.getElementById("dbody");
+  if(!sel){b.innerHTML='<p style="color:var(--mute)">Klik wilayah di peta atau grafik untuk melihat angkanya.</p>';return}
+  const d=D[sel],ch=val(sel,"c"),jenis=KOTA.has(sel)?"Kota":"Kabupaten";
+  const ranked=NAMES.filter(n=>val(n,mode)!=null).sort((x,y)=>val(y,mode)-val(x,mode));
+  const rk=ranked.indexOf(sel)+1;
+  let tag="";
+  if(ch!=null){const up=ch<0;tag=`<span class="tag" style="background:${up?"#fbd5d2":"#d6efd8"}">${up?"Naik "+fmt(-ch):"Turun "+fmt(ch)} poin</span>`}
+  else tag='<span class="tag" style="background:#e5e5e5">Perubahan tidak dapat dihitung</span>';
+  b.innerHTML=`<p style="margin:0 0 6px"><b style="font-size:17px">${sel}</b><br><span style="color:var(--mute)">${jenis}</span></p>
+  <div class="yr">${d.map((v,i)=>`<div><span>${2022+i}</span><b>${fmt(v)}</b></div>`).join("")}</div>
+  <p style="margin:6px 0">${tag}</p>
+  <p style="margin:6px 0;color:var(--mute)">${rk?`Peringkat ${rk} dari ${ranked.length} wilayah (${mode==="c"?"penurunan terbesar":"tertinggi"} = 1).`:"Tidak ada data pada tampilan ini."}</p>
+  <div style="height:140px"><canvas id="ln"></canvas></div>
+  <p id="note">${d[2]==null?"Data 2024 belum tersedia untuk wilayah ini.":""}</p>`;
+  if(line)line.destroy();
+  line=new Chart(document.getElementById("ln"),{type:"line",
+    data:{labels:["2022","2023","2024"],datasets:[{data:d,borderColor:"#a50f15",backgroundColor:"#a50f15",tension:.25,spanGaps:false}]},
+    options:{maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{y:{suggestedMin:10,suggestedMax:36}}}});
+}
+
+/* ---------- interaksi ---------- */
+function pick(n){sel=n;document.getElementById("sel").value=n;refresh(false)}
+function refresh(full=true){
+  if(gl)gl.setStyle(style);
+  if(legend&&full)legend.getContainer().innerHTML=legendHTML();
+  stats();drawBar();detail();
+}
+document.getElementById("tabs").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  mode=b.dataset.m==="c"?"c":+b.dataset.m;
+  document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  refresh();
+});
+const S=document.getElementById("sel");
+S.addEventListener("change",()=>{sel=S.value||null;refresh(false)});
+
+map=L.map("map",{zoomControl:true}).setView([-0.95,100.35],8);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",{attribution:"© OpenStreetMap, © CARTO",maxZoom:12}).addTo(map);
+fetch("sumbar.geojson").then(r=>{if(!r.ok)throw 0;return r.json()}).then(initMap)
+  .catch(()=>document.getElementById("msg").style.display="flex");
+document.getElementById("file").addEventListener("change",e=>{
+  const f=e.target.files[0];if(!f)return;
+  f.text().then(t=>initMap(JSON.parse(t)));
+});
+</script>
+</body>
+</html>
